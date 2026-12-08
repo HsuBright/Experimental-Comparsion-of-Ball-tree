@@ -364,6 +364,119 @@ The evaluation metrics include:
 - Approximation distance ratios.
 - Recall.
 
+## Experimental Results
+
+### Construction Time
+
+![Construction time](results/build_time.png)
+
+Median Split and Farthest Pivot have the lowest construction
+costs. Greedy Tree requires more construction time, while
+TopDown is considerably more expensive and its construction
+time increases rapidly with the dataset size.
+
+### Exact NN Search
+
+![Exact NN](results/nn_time.png)
+
+Median Split achieves the lowest query time across the tested
+dataset sizes. Greedy Tree and Farthest Pivot show similar
+performance, while the query time of TopDown increases
+substantially as the dataset grows.
+
+### Exact kNN Search
+
+![Exact kNN](results/knn_vs_k.png)
+
+The query time increases with $k$ for all four construction
+methods. Median Split remains the fastest, followed by
+Farthest Pivot, Greedy Tree, and TopDown.
+
+### Effect of Dimensionality
+
+![NN versus dimension](results/nn_vs_dimension.png)
+
+The query time increases with dimensionality for all four
+methods. Median Split performs best in dimensions 2 and 5,
+whereas Greedy Tree achieves the lowest query time in
+dimension 10.
+
+### Effect of Data Distribution
+
+![NN versus distribution](results/nn_vs_distribution.png)
+
+Median Split performs best on uniform data, whereas TopDown
+performs best on clustered data. Farthest Pivot and Greedy
+Tree exhibit relatively stable query times across both
+distributions.
+
+### Generic ANN
+
+![ANN versus epsilon](results/ann_vs_epsilon.png)
+
+The query time generally decreases as the approximation
+parameter $\varepsilon$ increases. Median Split remains
+the fastest method, while TopDown shows relatively little
+improvement.
+
+### Generic AkNN
+
+![AkNN versus epsilon](results/aknn_vs_epsilon.png)
+
+Similarly, increasing $\varepsilon$ reduces the AkNN query
+time for all four methods. The relative performance of the
+construction methods remains unchanged.
+
+### Generic vs. Greedy-Specific Search
+
+![Generic versus specialized](results/greedy_generic_vs_specialized.png)
+
+The specialized ANN is slightly faster than the generic ANN.
+However, the specialized AkNN is consistently slower than
+its generic counterpart, despite its use of the Greedy Tree
+structure.
+
+### Distance Computations
+
+![Distance computations](results/greedy_distance_computations.png)
+
+Both Greedy-specific search algorithms require substantially
+fewer distance computations than their generic counterparts.
+This is consistent with the reuse of center distances between
+parent nodes and their left children.
+
+However, fewer distance computations do not necessarily
+result in shorter query times, as observed for the
+specialized AkNN.
+
+### Approximation Quality
+
+![AkNN accuracy](results/aknn_accuracy.png)
+
+The mean approximation distance ratio increases with
+$\varepsilon$ for all methods but remains below the
+theoretical bound of $1+\varepsilon$.
+
+The specialized Greedy AkNN consistently achieves the lowest
+mean distance ratio, returning results closer to the exact
+solution in the tested setting.
+
+## Conclusion
+
+The experiments show that the relative performance of ball
+trees depends on the construction method, dimensionality,
+data distribution, and search strategy.
+
+Median Split performs particularly well on low-dimensional
+uniform data, while Greedy Tree remains competitive and
+achieves the lowest exact NN query time in the tested
+ten-dimensional uniform setting.
+
+The Greedy-specific search algorithms substantially reduce
+the number of distance computations. However, this reduction
+does not necessarily translate into faster query times,
+particularly for the simplified Greedy AkNN.
+
 ## AI Disclosure
 
 The author used ChatGPT 6.0 to varying degrees throughout the
