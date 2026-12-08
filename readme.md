@@ -318,25 +318,6 @@ left child.
 These structural properties are used by the Greedy-specific
 search algorithms.
 
-### Construction Summary
-
-| Method | Partitioning principle | Bounding ball |
-|---|---|---|
-| Median Split | Balanced coordinate partition | Centroid and maximum distance |
-| Farthest Pivot | Relative distance to two pivots | Centroid and maximum distance |
-| TopDown | Minimum estimated combined volume | Merging child balls |
-| Greedy Tree | Greedy permutation and predecessor mapping | Data point and maximum distance |
-
-### Construction Summary
-
-| Property | Median Split | Farthest Pivot | TopDown | Greedy Tree |
-|---|---|---|---|---|
-| Construction strategy | Recursive | Recursive | Recursive | Incremental |
-| Partitioning criterion | Coordinate median | Pivot distance | Estimated volume | Predecessor mapping |
-| Ball center | Centroid | Centroid | Ball merging | Data point |
-| Ball radius | Maximum distance | Maximum distance | Ball merging | Maximum distance |
-| Balanced partition | Guaranteed | Not guaranteed | Not guaranteed | Not required |
-| Parent and left child share center | Not required | Not required | Not required | Guaranteed |
 
 ## Search Algorithms
 
