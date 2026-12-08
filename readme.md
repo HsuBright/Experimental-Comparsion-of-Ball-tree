@@ -1,517 +1,331 @@
 # Experimental Comparison of Ball Trees
 
-## Overview
-
-This project implements and experimentally compares four ball tree
-construction methods: Median Split, Farthest Pivot, TopDown, and
-Greedy Tree.
-
-The main purpose is to study the Greedy Tree introduced in
-*Proximity Search in the Greedy Tree* (Chubet et al., 2023) [3],
-understand its structural properties and search guarantees, and
-compare its performance with three other ball tree construction
-methods.
-
 ## Ball Tree
 
 A ball tree is a hierarchical geometric data structure used for
-proximity search in metric spaces, including nearest neighbor search,
-k-nearest neighbor search, and range search [1, 3].
+proximity search in metric spaces, such as nearest neighbor search
+and k-nearest neighbor search [1, 3].
 
-Let $P$ be a finite set of points in a metric space $(X,d)$.
-A ball with center $c\in X$ and radius $r\geq 0$ is defined as
+The basic idea is to organize data points into groups represented
+by bounding balls, rather than considering every point individually
+during a search.
 
-$$
-B(c,r)=\{x\in X:d(c,x)\leq r\}.
-$$
-
-A ball tree organizes the points into a binary tree. Each node $v$
-represents a subset $P_v\subseteq P$ and stores a bounding ball
-$B(c_v,r_v)$.
-
-The tree satisfies the following properties:
-
-- The root represents the entire point set:
+Given a center $c$ and a radius $r$, a ball is defined as
 
 $$
-P_{\mathrm{root}}=P.
+B(c,r)=\{x:d(c,x)\leq r\}.
 $$
 
-- For each internal node $v$ with children $v_L$ and $v_R$,
-  their point sets form a partition of $P_v$:
+A ball tree is a binary tree in which each node represents a
+subset of the dataset and stores a bounding ball containing all
+points in that subset.
+
+- The root represents the entire dataset.
+- Each internal node represents the union of the point sets
+  of its two children.
+- The point sets of two sibling nodes are disjoint, although
+  their bounding balls may overlap.
+- In this project, each leaf represents a single data point
+  and has radius zero.
+
+The triangle inequality provides lower and upper bounds on
+the distance between a query point $q$ and any point $p$
+inside a bounding ball:
 
 $$
-P_v=P_{v_L}\cup P_{v_R},
+\max(0,d(q,c)-r)\leq d(q,p)\leq d(q,c)+r.
 $$
 
-$$
-P_{v_L}\cap P_{v_R}=\varnothing.
-$$
+These bounds allow search algorithms to determine whether
+an entire subtree can be excluded from further exploration.
 
-- The bounding ball of each node contains all points represented
-  by that node:
-
-$$
-P_v\subseteq B(c_v,r_v).
-$$
-
-Although the point sets represented by sibling nodes are disjoint,
-their bounding balls may overlap. In this project, each leaf
-represents a single data point and has radius zero.
-
-### Distance Bounds
-
-By the triangle inequality, for a query point $q$ and any point
-$p\in P_v$,
-
-$$
-d(q,c_v)-d(c_v,p)
-\leq d(q,p)
-\leq d(q,c_v)+d(c_v,p).
-$$
-
-Since $d(c_v,p)\leq r_v$, the lower and upper distance bounds
-of node $v$ are defined as
-
-$$
-L(q,v)=\max\{0,d(q,c_v)-r_v\},
-$$
-
-$$
-U(q,v)=d(q,c_v)+r_v.
-$$
-
-Therefore,
-
-$$
-L(q,v)\leq d(q,p)\leq U(q,v),
-\qquad \forall p\in P_v.
-$$
-
-These bounds are used during proximity search to determine whether
-a subtree needs to be explored.
-
-The definition of a ball tree does not specify how the point sets
-are partitioned or how the bounding balls are constructed. Different
-construction methods can therefore produce different ball trees
-for the same dataset.
+A ball tree defines how data points are organized hierarchically,
+but does not specify a unique construction method.
 
 ## Tree Construction
 
-Four ball tree construction methods are implemented in this project.
+Four ball tree construction methods are considered in this project:
+Median Split, Farthest Pivot, TopDown, and Greedy Tree.
 
-| Method | Description | Reference |
+| Method | Main idea | Reference |
 |---|---|---|
-| Median Split | Coordinate-based median partitioning with centroid-based bounding balls. | [1] |
-| Farthest Pivot | Distance-based partitioning using two distant pivots, with centroid-based bounding balls. | [2] |
-| TopDown | Partitioning that minimizes the estimated total volume of two bounding balls. | [1] |
-| Greedy Tree | Incremental construction based on an approximate greedy permutation and lazy predecessor updates. | [3] |
+| Median Split | Divide the points into two equally sized groups along a coordinate axis. | [1] |
+| Farthest Pivot | Group points according to their distances to two distant pivots. | [2] |
+| TopDown | Select a partition by minimizing the estimated total volume of the child balls. | [1] |
+| Greedy Tree | Insert points according to an approximate greedy permutation and their predecessor relationships. | [3] |
 
-Median Split, Farthest Pivot, and TopDown recursively partition
-the point set into smaller subsets, whereas the Greedy Tree is
-constructed incrementally from an approximate greedy permutation.
 
-All implementations use the Euclidean distance in $\mathbb{R}^D$:
+### Median Split and Farthest Pivot
 
-$$
-d(p,q)=\|p-q\|_2
-=\sqrt{\sum_{j=1}^{D}(p_j-q_j)^2}.
-$$
-
-### 1. Median Split and Farthest Pivot
-
-Median Split and Farthest Pivot follow the same recursive
-construction procedure but use different partitioning strategies.
-
-Given a nonempty point set $S\subseteq\mathbb{R}^D$, the center
+Median Split and Farthest Pivot share the same recursive
+construction procedure. Given a set of points $S$, the center
 of its bounding ball is computed as the centroid:
 
 $$
-c(S)=\frac{1}{|S|}\sum_{p\in S}p.
+c=\frac{1}{|S|}\sum_{p\in S}p.
 $$
 
-The radius is the maximum distance from the centroid to any point
-in $S$:
+The radius is the maximum distance from the center to any
+point in the set:
 
 $$
-r(S)=\max_{p\in S}d(c(S),p).
+r=\max_{p\in S}d(c,p).
 $$
 
-If $S$ contains a single point, a leaf node is created with
-radius zero. Otherwise, $S$ is partitioned into two nonempty
-subsets $S_L$ and $S_R$.
+If the set contains only one point, a leaf is created.
+Otherwise, the points are divided into two subsets, and
+the same construction procedure is recursively applied
+to both subsets.
 
-The same procedure is recursively applied to both subsets to
-construct the left and right subtrees.
+The difference between these two methods lies in how
+the partition is determined.
 
 #### Median Split
 
 Median Split is based on the k-d construction algorithm
 described by Omohundro [1].
 
-For each coordinate dimension $j$, the spread of the point
-set is defined as
+The main idea is to construct the hierarchy by repeatedly
+dividing the points into two groups of approximately equal
+size.
 
-$$
-w_j=\max_{p\in S}p_j-\min_{p\in S}p_j.
-$$
+At each node, the algorithm first identifies the coordinate
+dimension along which the points have the largest spread,
+measured by the difference between the maximum and minimum
+coordinate values.
 
-The dimension with the largest spread is selected:
+The points are then partitioned at the median rank along
+this dimension. One half forms the left subset, and the
+remaining points form the right subset.
 
-$$
-j^*=\arg\max_{1\leq j\leq D}w_j.
-$$
+The splitting dimension is selected independently for
+each subset during recursion.
 
-The points are partitioned at the median rank of their coordinate
-values along dimension $j^*$.
-
-The resulting subsets satisfy
-
-$$
-|S_L|=\left\lfloor\frac{|S|}{2}\right\rfloor,
-$$
-
-$$
-|S_R|=\left\lceil\frac{|S|}{2}\right\rceil.
-$$
-
-When multiple points have the same coordinate value, their original
-indices are used to determine their ordering.
-
-The two subsets are then recursively processed.
-
-Unlike the original k-d construction in [1], this implementation
-computes the bounding balls directly from their assigned points
-rather than by merging child balls.
+In this implementation, the bounding ball of each node
+is computed directly from its assigned points, rather
+than by merging its child balls as in [1].
 
 #### Farthest Pivot
 
-Farthest Pivot is based on the metric tree splitting method
+Farthest Pivot follows the metric tree splitting method
 described by Moore [2].
 
-The first pivot $a$ is selected as the point farthest from the
-centroid of $S$:
+Instead of dividing points according to their coordinate
+values, this method partitions them according to their
+relative distances to two distant representative points,
+called pivots.
 
-$$
-a=\arg\max_{p\in S}d(c(S),p).
-$$
+The first pivot $a$ is chosen as the point farthest from
+the centroid of the current point set. The second pivot
+$b$ is chosen as the point farthest from $a$.
 
-The second pivot $b$ is selected as the point farthest from $a$:
+Each point is assigned to the subset corresponding to its
+closer pivot. Points at equal distances are assigned to
+the first pivot.
 
-$$
-b=\arg\max_{p\in S}d(a,p).
-$$
+In Euclidean space, the partition corresponds to the
+perpendicular bisecting hyperplane between the two distinct
+pivots.
 
-The points are partitioned according to their distances to
-the two pivots:
-
-$$
-S_L=\{p\in S:d(p,a)\leq d(p,b)\},
-$$
-
-$$
-S_R=\{p\in S:d(p,a)>d(p,b)\}.
-$$
-
-In Euclidean space, for two distinct pivots, the splitting
-boundary is the perpendicular bisecting hyperplane between
-$a$ and $b$.
-
-If the partition produces an empty subset, the points are
-instead divided into two subsets of approximately equal
-cardinality.
+Unlike Median Split, this partition does not require the
+two subsets to contain the same number of points.
 
 The pivots are used only to determine the partition.
-The centers and radii of the resulting bounding balls are
-computed independently from their assigned points.
+The bounding balls of the two subsets are subsequently
+computed from their own centroids and maximum distances.
 
-The two subsets are then recursively processed.
+If the partition produces an empty subset, the points
+are divided into two approximately equally sized groups.
 
-### 2. TopDown
+### TopDown
 
-The TopDown construction is based on the volume-based splitting
-algorithm described by Omohundro [1].
+The TopDown construction follows the volume-based splitting
+method described by Omohundro [1].
 
-Instead of directly selecting a splitting dimension or two pivots,
-this method examines possible partitions along every coordinate
-dimension and selects the partition that minimizes the estimated
-total volume of the two resulting bounding balls.
+Unlike Median Split and Farthest Pivot, which directly
+determine a partition using a particular splitting rule,
+TopDown evaluates multiple candidate partitions according
+to the estimated sizes of the resulting bounding balls.
+
+For each coordinate dimension, the points are sorted
+according to their coordinate values. Every possible
+nonempty split in this ordering is considered.
+
+To estimate the bounding balls associated with these
+candidate partitions, each point is initially treated
+as a ball of radius zero.
+
+The algorithm constructs two sequences of bounding balls:
+
+- Prefix balls, obtained by successively merging points
+  from left to right.
+- Suffix balls, obtained by successively merging points
+  from right to left.
+
+For any candidate split, the corresponding prefix and
+suffix balls represent the two resulting subsets.
+
+Since the volume of a ball in $D$ dimensions is proportional
+to its radius raised to the power $D$, the cost of a candidate
+partition is defined as
+
+$$
+C=r_L^D+r_R^D,
+$$
+
+where $r_L$ and $r_R$ are the radii of the two estimated
+bounding balls.
+
+The algorithm selects the coordinate dimension and split
+position with the lowest cost. If two partitions have
+the same cost, the more balanced partition is preferred.
+
+The two subsets are then recursively constructed into
+subtrees.
+
+Unlike Median Split and Farthest Pivot, the final bounding
+ball of an internal node is computed by merging the
+bounding balls of its two children.
 
 #### Ball Merging
 
-Given two balls
+Given two balls with centers $c_1$ and $c_2$, and radii
+$r_1$ and $r_2$, let $s$ be the distance between their centers.
+
+If one ball contains the other, the containing ball is
+returned.
+
+Otherwise, the radius of the merged ball is
 
 $$
-B_1=B(c_1,r_1),\qquad B_2=B(c_2,r_2),
+r=\frac{s+r_1+r_2}{2}.
 $$
 
-let
-
-$$
-s=d(c_1,c_2).
-$$
-
-If
-
-$$
-s+r_2\leq r_1,
-$$
-
-then $B_1$ contains $B_2$, and $B_1$ is returned.
-
-Similarly, if
-
-$$
-s+r_1\leq r_2,
-$$
-
-then $B_2$ is returned.
-
-Otherwise, the radius and center of the merged ball are
-computed as
-
-$$
-r=\frac{s+r_1+r_2}{2},
-$$
+The center is located on the line segment connecting
+the two original centers:
 
 $$
 c=c_1+\frac{r-r_1}{s}(c_2-c_1).
 $$
 
-The resulting ball is the smallest Euclidean ball containing
-both original balls.
+This operation produces the smallest Euclidean ball
+containing both input balls.
 
-#### Partitioning
+Thus, the TopDown method determines the tree structure
+from top to bottom, while the final bounding balls are
+computed from bottom to top.
 
-Given a point set $S$ containing $m$ points, the points are
-sorted along each coordinate dimension $j$, producing an
-ordered sequence
+### Greedy Tree
 
-$$
-p_1,p_2,\ldots,p_m.
-$$
+The Greedy Tree was introduced by Chubet et al. [3].
 
-For each dimension, two sequences of bounding balls are
-constructed:
+The main difference between the Greedy Tree and the previous
+three construction methods is how the hierarchical
+relationship between points is established.
 
-- **Prefix balls:** obtained by successively merging points
-  from left to right.
-- **Suffix balls:** obtained by successively merging points
-  from right to left.
-
-Each individual point is initially treated as a ball of
-radius zero.
-
-For a splitting position $k$, the prefix ball contains
-
-$$
-S_L=\{p_1,\ldots,p_k\},
-$$
-
-while the suffix ball contains
-
-$$
-S_R=\{p_{k+1},\ldots,p_m\}.
-$$
-
-Let $r_L(j,k)$ and $r_R(j,k)$ denote the radii of these
-two estimated bounding balls.
-
-The volume of a $D$-dimensional Euclidean ball is
-
-$$
-V_D(r)=\frac{\pi^{D/2}}{\Gamma(D/2+1)}r^D.
-$$
-
-Since the multiplicative constant is the same for all
-candidate partitions, the splitting cost is defined as
-
-$$
-C(j,k)=r_L(j,k)^D+r_R(j,k)^D.
-$$
-
-The splitting dimension and position are selected as
-
-$$
-(j^*,k^*)=
-\arg\min_{\substack{1\leq j\leq D\\1\leq k<m}}
-C(j,k).
-$$
-
-When two partitions have the same cost, the more balanced
-partition is preferred.
-
-The resulting subsets are recursively processed until each
-leaf contains a single point.
-
-Unlike Median Split and Farthest Pivot, the bounding ball
-of an internal node is obtained by merging the bounding
-balls of its two children.
-
-### 3. Greedy Tree
-
-The Greedy Tree introduced by Chubet et al. [3] is constructed
-from an approximate greedy permutation and a predecessor
-mapping.
-
-The construction consists of two stages:
-
-1. Computing the approximate greedy permutation and its
-   predecessor mapping.
-2. Incrementally constructing the binary tree.
+Rather than independently selecting a partition for each
+subset, the Greedy Tree first constructs an ordering of
+the entire dataset and associates each point with a
+previously selected point, called its predecessor.
 
 #### Greedy Permutation
 
-Given a finite point set $P$, an arbitrary point $p_0$
-is selected as the initial point, called the seed.
+A greedy permutation is obtained through farthest point
+sampling.
 
-Let
+Starting from an arbitrary initial point, the algorithm
+repeatedly selects the unselected point whose distance
+to the nearest previously selected point is the largest.
 
-$$
-P_i=\{p_0,p_1,\ldots,p_{i-1}\}
-$$
-
-denote the set of previously selected points.
-
-The distance from a point $p$ to the selected point set
+The distance from a point $p$ to the selected point set $S$
 is defined as
 
 $$
-d(p,P_i)=\min_{x\in P_i}d(p,x).
+d(p,S)=\min_{x\in S}d(p,x).
 $$
 
-A greedy permutation is obtained by repeatedly selecting
-the unselected point farthest from the previously selected
-point set:
+Intuitively, the first few selected points provide a coarse
+representation of the dataset, while subsequent points
+gradually fill the remaining gaps at finer spatial scales.
 
-$$
-p_i=\arg\max_{p\in P\setminus P_i}d(p,P_i).
-$$
+#### Approximate Greedy Permutation
 
-This produces a permutation
-
-$$
-(p_0,p_1,\ldots,p_{n-1}).
-$$
-
-#### Approximate Greedy Permutation and Lazy Predecessor
-
-Rather than computing an exact greedy permutation, this
-implementation uses lazy predecessor updates with a
-parameter $\alpha>1$.
+In this implementation, an approximate greedy permutation
+is constructed using lazy predecessor updates.
 
 Each unselected point $p$ maintains a predecessor $T(p)$
-among the previously selected points and an assigned distance
+among the previously selected points.
+
+Initially, all unselected points are assigned to the
+first selected point.
+
+Whenever a new point $x$ is selected, the predecessor
+of an unselected point is updated only if
 
 $$
-A(p)=d(p,T(p)).
+d(p,x)<\frac{d(p,T(p))}{\alpha}.
 $$
 
-Initially, all unselected points are assigned to $p_0$.
+Here, $\alpha$ controls how much closer a new point must
+be before replacing the current predecessor.
 
-When a new point $x$ is selected, the predecessor of an
-unselected point $p$ is updated only if
+The next point is selected as the unselected point with
+the largest distance to its assigned predecessor.
 
-$$
-d(p,x)<\frac{A(p)}{\alpha}.
-$$
+The parameter $\alpha$ is set to 1.5 in this project.
 
-If this condition is satisfied,
+This process produces both an approximate greedy permutation
+and a predecessor mapping.
 
-$$
-T(p)\leftarrow x,
-$$
+#### Incremental Construction
 
-$$
-A(p)\leftarrow d(p,x).
-$$
+Once the permutation and predecessor mapping have been
+computed, the tree is constructed incrementally.
 
-Otherwise, the existing predecessor and assigned distance
-are retained.
+Initially, the tree consists of a single leaf centered
+at the first selected point.
 
-The next point is selected as
+The remaining points are inserted in the order specified
+by the permutation.
 
-$$
-p_i=\arg\max_{p\in P\setminus P_i}A(p).
-$$
+Suppose that a new point $b$ has predecessor $a$.
+The algorithm finds the current leaf centered at $a$
+and converts it into an internal node with two children:
 
-The predecessor assignment maintains the following
-approximation property:
+- The left child is centered at $a$.
+- The right child is centered at $b$.
 
-$$
-d(p,P_i)\leq A(p)\leq\alpha d(p,P_i).
-$$
+The original node retains its center $a$.
 
-Consequently, the selected point satisfies
+After inserting $b$, the radius of the new internal node
+and each of its ancestors is updated to include $b$:
 
 $$
-d(p_i,P_i)\geq
-\frac{1}{\alpha}
-\max_{p\in P\setminus P_i}d(p,P_i).
+r_v=\max(r_v,d(c_v,b)).
 $$
 
-This produces an approximate greedy permutation together
-with a predecessor mapping.
+This procedure continues until all points have been inserted.
 
-In this project, the parameter is set to
-
-$$
-\alpha=1.5.
-$$
-
-#### Incremental Tree Construction
-
-Initially, the tree consists of a single leaf centered at
-$p_0$, with radius zero.
-
-The remaining points are inserted according to the computed
+The final hierarchy is therefore determined by the
+predecessor relationships established during the greedy
 permutation.
 
-For each new point $b$, let
+Unlike the previous construction methods, every node
+in the Greedy Tree is centered at an original data point,
+and every internal node shares its center with its
+left child.
 
-$$
-a=T(b)
-$$
+These structural properties are used by the Greedy-specific
+search algorithms.
 
-be its predecessor.
+### Construction Summary
 
-The leaf centered at $a$ is converted into an internal
-node while retaining its original center.
-
-Two children are then created:
-
-- A left child centered at $a$.
-- A right child centered at $b$.
-
-Both children initially have radius zero.
-
-The radii of the new internal node and its ancestors are
-updated according to
-
-$$
-r_v\leftarrow\max\{r_v,d(c_v,b)\}.
-$$
-
-Consequently, the radius of every node satisfies
-
-$$
-r_v=\max_{p\in P_v}d(c_v,p).
-$$
-
-The construction terminates when all points have been
-inserted.
-
-The resulting Greedy Tree satisfies the following
-structural properties:
-
-- Every node is centered at an original data point.
-- Every internal node shares its center with its left child.
-- Each right child introduces a new data point as its center.
-- Each leaf represents a single data point.
-- The tree contains $n$ leaves and $n-1$ internal nodes.
-
-These properties are used by the Greedy-specific search
-algorithms.
+| Method | Partitioning principle | Bounding ball |
+|---|---|---|
+| Median Split | Balanced coordinate partition | Centroid and maximum distance |
+| Farthest Pivot | Relative distance to two pivots | Centroid and maximum distance |
+| TopDown | Minimum estimated combined volume | Merging child balls |
+| Greedy Tree | Greedy permutation and predecessor mapping | Data point and maximum distance |
 
 ### Construction Summary
 
