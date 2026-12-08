@@ -477,6 +477,15 @@ the number of distance computations. However, this reduction
 does not necessarily translate into faster query times,
 particularly for the simplified Greedy AkNN.
 
+## Build and Run
+
+Open `experiments.ipynb` in Jupyter Notebook and run all cells
+in order. The notebook automatically compiles the C++ code,
+runs the experiments, and generates the results and plots.
+
+A C++17 compiler (g++) and the required Python packages
+(pandas and matplotlib) must be installed.
+
 ## AI Disclosure
 
 The author used ChatGPT 6.0 to varying degrees throughout the
@@ -496,6 +505,8 @@ substantial AI assistance. ChatGPT was also used for debugging.
 The implementation follows a traditional C++ style, primarily
 using C-style constructs and the Standard Template Library
 (STL), reflecting the author's programming background.
+
+The markdown file is also assisted by chatGPT 6.0.
 
 ## References
 
